@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Financiar</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Financiar">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F5F5F7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="favicon-48.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-startup-image" href="splash-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="splash-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3)">
+<link rel="apple-touch-startup-image" href="splash-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3)">
+<style>
+  /* ECLIPSE · Financiar — aplicația de telefon. Afișează aplicația Google Apps Script pe tot ecranul.
+     Nu conține date și nici chei: cheia personală vine din linkul tău (?k=…) și rămâne doar pe telefonul tău. */
+  :root { --bg:#F5F5F7; --card:#fff; --label:#1D1D1F; --label2:#6E6E73; --fill:rgba(118,118,128,.12); --blue:#0071E3; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#000; --card:#1C1C1E; --label:#F5F5F7; --label2:#98989D; --fill:rgba(118,118,128,.24); --blue:#0A84FF; } }
+  html, body { margin:0; height:100%; background:var(--bg); overscroll-behavior:none; -webkit-text-size-adjust:100%; }
+  body { font:16px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, Arial, sans-serif; color:var(--label); -webkit-font-smoothing:antialiased; }
+  #app { position:fixed; left:0; right:0; top:env(safe-area-inset-top); bottom:env(safe-area-inset-bottom); width:100%; height:calc(100% - env(safe-area-inset-top) - env(safe-area-inset-bottom)); border:0; display:block; background:var(--bg); }
+  #app[hidden] { display:none; }
+  #splash { position:fixed; inset:0; background:#000; display:grid; place-items:center; z-index:5; transition:opacity .45s ease; }
+  #splash img { width:34vw; max-width:180px; height:auto; opacity:.95; animation:breathe 1.8s ease-in-out infinite; }
+  #splash.off { opacity:0; pointer-events:none; }
+  #splash .slow { position:absolute; bottom:calc(48px + env(safe-area-inset-bottom)); left:24px; right:24px; text-align:center; color:#98989D; font-size:14px; display:none; }
+  #splash .slow button { margin-top:12px; border:0; border-radius:999px; background:#0A84FF; color:#fff; font-family:inherit; font-size:15px; font-weight:600; padding:12px 20px; }
+  @keyframes breathe { 50% { opacity:.55; transform:scale(.97); } }
+  #setup { position:fixed; inset:0; display:none; overflow:auto; padding:calc(40px + env(safe-area-inset-top)) 22px calc(30px + env(safe-area-inset-bottom)); box-sizing:border-box; }
+  #setup .box { max-width:460px; margin:0 auto; display:grid; gap:14px; }
+  #setup img { width:64px; height:64px; border-radius:15px; }
+  #setup h1 { margin:6px 0 0; font-size:30px; letter-spacing:-.025em; }
+  #setup p { margin:0; color:var(--label2); }
+  #setup input { width:100%; box-sizing:border-box; border:0; border-radius:12px; background:var(--fill); color:var(--label); font:inherit; font-size:16px; padding:14px; }
+  #setup button { border:0; border-radius:999px; background:var(--blue); color:#fff; font-family:inherit; font-size:17px; font-weight:600; padding:15px; }
+  #setup .err { color:#FF453A; font-size:14px; min-height:1em; }
+  #setup ol { margin:0; padding-left:20px; color:var(--label2); }
+</style>
+</head>
+<body>
+<div id="splash" role="status" aria-label="Se deschide Financiar">
+  <img src="icon-512.png" alt="">
+  <div class="slow"><div>Se încarcă mai greu decât de obicei.</div><button type="button" id="retry">Reîncearcă</button></div>
+</div>
+
+<div id="setup">
+  <div class="box">
+    <img src="apple-touch-icon.png" alt="ECLIPSE">
+    <h1>Financiar</h1>
+    <p>Lipește aici linkul tău personal de la aplicație (cel care se termină cu <b>?k=…</b>). Îl găsești în aplicație la Setări › Acces.</p>
+    <input id="link" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://script.google.com/macros/s/…/exec?k=…">
+    <div class="err" id="err"></div>
+    <button type="button" id="go">Deschide</button>
+    <ol>
+      <li>Deschide linkul în Safari.</li>
+      <li>Apasă <b>Partajează</b> (pătratul cu săgeată) › <b>Adaugă pe ecranul principal</b>.</li>
+      <li>De acum o deschizi ca pe orice aplicație.</li>
+    </ol>
+  </div>
+</div>
+
+<iframe id="app" title="ECLIPSE · Financiar" allow="clipboard-write" referrerpolicy="no-referrer" hidden></iframe>
+
+<script>
+(function () {
+  "use strict";
+  var EXEC = "https://script.google.com/macros/s/AKfycbw8clpicJoTQTz3g2QoA1GbhjJEGsNwQRdxkKuZG_exxrw1KJii77itGQ9sZsd20gzb/exec";
+  var KEY_RE = /^[A-Za-z0-9_-]{12,64}$/;
+  function store(k) { try { localStorage.setItem("eclipse_fin_k", k); } catch (e) {} }
+  function stored() { try { return localStorage.getItem("eclipse_fin_k") || ""; } catch (e) { return ""; } }
+  function keyFrom(text) {
+    text = String(text || "").trim();
+    var m = text.match(/[?&]k=([^&#\s]+)/);
+    var k = m ? decodeURIComponent(m[1]) : text;
+    return KEY_RE.test(k) ? k : "";
+  }
+
+  var params = new URLSearchParams(location.search);
+  var k = keyFrom(params.get("k") || "") || stored();
+  var splash = document.getElementById("splash"), frame = document.getElementById("app");
+
+  if (!k) {
+    splash.classList.add("off");
+    var setup = document.getElementById("setup"), input = document.getElementById("link"), err = document.getElementById("err");
+    setup.style.display = "block";
+    document.getElementById("go").addEventListener("click", function () {
+      var nk = keyFrom(input.value);
+      if (!nk) { err.textContent = "Linkul nu pare bun: trebuie să conțină ?k= urmat de cheia ta."; return; }
+      store(nk);
+      location.replace(location.pathname + "?k=" + encodeURIComponent(nk));
+    });
+    return;
+  }
+
+  store(k);
+  // Linkul de pe ecranul principal păstrează cheia, ca aplicația să pornească direct.
+  if (params.get("k") !== k) { try { history.replaceState(null, "", location.pathname + "?k=" + encodeURIComponent(k)); } catch (e) {} }
+
+  var loaded = false, slowT;
+  function open() {
+    loaded = false;
+    splash.classList.remove("off");
+    splash.querySelector(".slow").style.display = "none";
+    clearTimeout(slowT);
+    slowT = setTimeout(function () { if (!loaded) splash.querySelector(".slow").style.display = "block"; }, 15000);
+    frame.hidden = false;
+    frame.src = EXEC + "?k=" + encodeURIComponent(k) + "&app=1";
+  }
+  frame.addEventListener("load", function () {
+    loaded = true; clearTimeout(slowT);
+    setTimeout(function () { splash.classList.add("off"); }, 250);
+  });
+  document.getElementById("retry").addEventListener("click", open);
+  open();
+
+  if ("serviceWorker" in navigator) { try { navigator.serviceWorker.register("sw.js"); } catch (e) {} }
+})();
+</script>
+</body>
+</html>
