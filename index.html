@@ -103,9 +103,34 @@
   // Linkul de pe ecranul principal păstrează cheia, ca aplicația să pornească direct.
   if (params.get("k") !== k) { try { history.replaceState(null, "", location.pathname + "?k=" + encodeURIComponent(k)); } catch (e) {} }
 
+  // Sunetul de pornire: numărătoarea de bani se aude cât timp e logo-ul pe ecran,
+  // iar „clac”-ul de final se aude exact când intră în Home.
+  var sCount = new Audio("money-count.mp3"), sEnd = new Audio("money-end.mp3");
+  sCount.loop = true; sCount.preload = "auto"; sEnd.preload = "auto";
+  try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) {} // nu oprește muzica pornită
+  var sState = 0, sCap;
+  function play(a) { try { var p = a.play(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+  function soundStart() {
+    sState = 1; clearTimeout(sCap);
+    try { sCount.currentTime = 0; } catch (e) {}
+    play(sCount);
+    sCap = setTimeout(function () { try { sCount.pause(); } catch (e) {} }, 9000); // nu ține la nesfârșit dacă merge greu netul
+  }
+  function soundEnd() {
+    if (sState !== 1) return;
+    sState = 2; clearTimeout(sCap);
+    var was = !sCount.paused;
+    try { sCount.pause(); } catch (e) {}
+    if (was) { try { sEnd.currentTime = 0; } catch (e) {} play(sEnd); }
+  }
+  // Dacă telefonul nu lasă sunetul să pornească singur, pornește la prima atingere pe logo.
+  splash.addEventListener("pointerdown", function () { if (sState === 1 && sCount.paused) play(sCount); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { try { sCount.pause(); sEnd.pause(); } catch (e) {} } });
+
   var loaded = false, slowT;
   function open() {
     loaded = false;
+    soundStart();
     splash.classList.remove("off");
     splash.querySelector(".slow").style.display = "none";
     clearTimeout(slowT);
@@ -115,7 +140,7 @@
   }
   frame.addEventListener("load", function () {
     loaded = true; clearTimeout(slowT);
-    setTimeout(function () { splash.classList.add("off"); }, 250);
+    setTimeout(function () { splash.classList.add("off"); soundEnd(); }, 250);
   });
   document.getElementById("retry").addEventListener("click", open);
   open();
